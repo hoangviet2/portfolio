@@ -1,44 +1,32 @@
-"use client";
-import { motion } from "framer-motion";
+import Section from "./Section";
 
 export default function AboutSection() {
   return (
-    <motion.section
-      id="about"
-      className="w-full max-w-3xl px-4 py-16 mx-auto flex flex-col md:flex-row items-center gap-8"
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.8, ease: 'easeOut' }}
-    >
-      <motion.img
-        src="/images/memoji.jpg"
-        alt="Viet Hoang Memoji"
-        initial={{ opacity: 0, scale: 0.9 }}
-        whileInView={{ opacity: 1, scale: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-        className="w-40 h-auto mb-4 md:mb-0"
-        whileHover={{ rotateY: 18 }}
-        whileTap={{ rotateY: -10 }}
-        style={{ perspective: 600 }}
-      />
-      <motion.div
-        initial={{ opacity: 0, x: 30 }}
-        whileInView={{ opacity: 1, x: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
-      >
-        <h2 className="text-3xl md:text-4xl font-bold mb-4 text-ink">
-          About Me
-        </h2>
-        <p className="text-lg text-ink/80 mb-2">
-          I&apos;m Viet &ldquo;Ben&rdquo; Hoang, a Computer Science and Systems student at the University of Washington, based in Auburn, WA. I build AI-powered apps people actually use — from multi-agent RAG advising tools to App Store apps and agent systems on AWS.
-        </p>
-        <p className="text-md text-muted">
-          I&apos;ve done BCI research at ThinkNeuro, built AI features as a Student in Residence at MascotGO, won a Bronze Medal at the ICPC 2026 Pacific Northwest Regional, and shipped at DubHacks and the AWS Breaking Barriers Hackathon. Off the keyboard you&apos;ll find me playing chess — try the neural net I trained on my own games.
-        </p>
-      </motion.div>
-    </motion.section>
+    <Section id="about" title="About">
+      <div className="grid gap-8 md:grid-cols-[9.5rem_minmax(0,1fr)] md:gap-x-8">
+        <img src="/images/memoji.jpg" alt="Memoji of Viet Hoang" className="w-24 md:w-32 h-auto rounded-2xl" />
+        <div className="max-w-2xl space-y-4 text-[17px] leading-7 text-muted">
+          <p className="text-ink">
+            I&apos;m Viet &ldquo;Ben&rdquo; Hoang, a Computer Science and Systems student at the University of
+            Washington, based in Auburn, WA. I build AI products people use, from multi-agent RAG advising tools to
+            App Store apps and agent systems on AWS.
+          </p>
+          <p>
+            I&apos;ve researched brain-computer interfaces at ThinkNeuro, built AI features as a Student in Residence
+            at MascotGO, and shipped projects at DubHacks, the AWS Breaking Barriers Hackathon, the PayPal AI
+            Hackathon and #BuildHybridAI. I compete in ICPC in C++, and my team took the Bronze Medal at the 2026
+            Pacific Northwest Regional.
+          </p>
+          <p>
+            Away from the keyboard I play chess. The board at the top of this page is a network I trained on my own
+            games, so you can{" "}
+            <a href="/chess/" className="text-accent underline-offset-4 hover:underline">
+              play against my style
+            </a>
+            .
+          </p>
+        </div>
+      </div>
+    </Section>
   );
 }

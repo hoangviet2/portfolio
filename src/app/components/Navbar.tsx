@@ -1,18 +1,21 @@
 "use client";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import DarkModeToggle from "./DarkModeToggle";
 import MobileWelcome from "./MobileWelcome";
 
-// Absolute paths so the links also work from /chess/
+// Absolute paths so the links also work from /chess/ and /projects/
 const navLinks = [
-  { name: "Home", href: "/" },
   { name: "Projects", href: "/projects/" },
+  { name: "Experience", href: "/#experience" },
   { name: "Skills", href: "/#skills" },
   { name: "Chess", href: "/chess/" },
   { name: "About", href: "/#about" },
   { name: "Education", href: "/#education" },
 ];
+
+const ease = [0.22, 1, 0.36, 1] as const;
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -26,16 +29,13 @@ export default function Navbar() {
   useEffect(() => {
     setIsMounted(true);
     setPathname(window.location.pathname);
-    
-    // Check if it's mobile and if welcome has been shown before
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    const hasSeenWelcome = typeof window !== 'undefined' && localStorage.getItem('hasSeenMobileWelcome');
-    
+
+    // The typing welcome plays once, on the first visit from a phone
+    const isMobile = window.innerWidth < 768;
+    const hasSeenWelcome = localStorage.getItem("hasSeenMobileWelcome");
     if (isMobile && !hasSeenWelcome) {
       setShowMobileWelcome(true);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('hasSeenMobileWelcome', 'true');
-      }
+      localStorage.setItem("hasSeenMobileWelcome", "true");
     } else {
       setShowNavbar(true);
     }
@@ -43,351 +43,142 @@ export default function Navbar() {
 
   const handleWelcomeComplete = () => {
     setShowMobileWelcome(false);
-    setTimeout(() => {
-      setShowNavbar(true);
-    }, 200);
+    setTimeout(() => setShowNavbar(true), 200);
   };
 
-  // Don't render navbar until welcome is complete or not needed
+  const toggleMenu = async () => {
+    if (menuOpen) return setMenuOpen(false);
+    setSiriActive(true);
+    try {
+      await siriAudioRef.current?.play();
+    } catch {
+      // autoplay blocked, open the menu without sound
+    }
+    setTimeout(() => {
+      setMenuOpen(true);
+      setSiriActive(false);
+    }, 1500);
+  };
+
   if (!isMounted || (showMobileWelcome && !showNavbar)) {
-    return (
-      <>
-        {showMobileWelcome && <MobileWelcome onComplete={handleWelcomeComplete} />}
-      </>
-    );
+    return <>{showMobileWelcome && <MobileWelcome onComplete={handleWelcomeComplete} />}</>;
   }
+
+  const isActive = (href: string) => !href.includes("#") && pathname.startsWith(href);
 
   return (
     <>
       {showMobileWelcome && <MobileWelcome onComplete={handleWelcomeComplete} />}
-      
-      <motion.nav
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: showNavbar ? 1 : 0, y: showNavbar ? 0 : -20 }}
-        transition={{ duration: 0.7, ease: "easeOut" }}
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[95vw] max-w-4xl rounded-3xl shadow-glass flex items-center justify-between px-4 md:px-6 py-2 border border-line bg-surface/70"
-        style={{
-          backdropFilter: "blur(20px)",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.1)"
-        }}
+
+      <motion.header
+        initial={{ opacity: 0 }}
+        animate={{ opacity: showNavbar ? 1 : 0 }}
+        transition={{ duration: 0.3 }}
+        className="fixed inset-x-0 top-0 z-50 border-b border-line bg-page/85 backdrop-blur-md"
       >
-        {/* Animated background gradient (clipped here, not on the nav, so the mobile menu can overflow) */}
-        <motion.div
-          className="absolute inset-0 opacity-30 rounded-3xl pointer-events-none"
-          animate={{
-            background: [
-              "linear-gradient(135deg, rgba(75,46,131,0.1), rgba(183,165,122,0.1))",
-              "linear-gradient(225deg, rgba(183,165,122,0.1), rgba(197,180,227,0.1))",
-              "linear-gradient(315deg, rgba(197,180,227,0.1), rgba(75,46,131,0.1))",
-              "linear-gradient(135deg, rgba(75,46,131,0.1), rgba(183,165,122,0.1))"
-            ]
-          }}
-          transition={{
-            duration: 8,
-            repeat: Infinity,
-            ease: "easeInOut"
-          }}
-        />
+        <nav className="max-w-6xl mx-auto h-16 px-6 md:px-8 flex items-center justify-between gap-6" aria-label="Main">
+          <Link href="/" className="text-[17px] font-semibold tracking-[-0.01em] text-ink">
+            Viet Hoang
+          </Link>
 
-        {/* Floating particles in navbar */}
-        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
-          {[...Array(4)].map((_, i) => (
-            <motion.div
-              key={i}
-              className="absolute w-1 h-1 bg-white/20 rounded-full"
-              style={{
-                left: `${15 + i * 20}%`,
-                top: `${20 + (i % 2) * 60}%`,
-              }}
-              animate={{
-                y: [-5, -15, -5],
-                opacity: [0.2, 0.6, 0.2],
-                scale: [1, 1.5, 1],
-              }}
-              transition={{
-                duration: 3 + i * 0.5,
-                repeat: Infinity,
-                delay: i * 0.3,
-                ease: "easeInOut"
-              }}
-            />
-          ))}
-        </div>
+          <ul className="hidden md:flex items-center gap-1 ml-auto">
+            {navLinks.map((link) => (
+              <li key={link.name}>
+                <a
+                  href={link.href}
+                  aria-current={isActive(link.href) ? "page" : undefined}
+                  className={`h-9 px-3 inline-flex items-center rounded-lg text-[15px] transition-colors hover:bg-raised hover:text-ink ${
+                    isActive(link.href) ? "text-ink font-medium" : "text-muted"
+                  }`}
+                >
+                  {link.name}
+                </a>
+              </li>
+            ))}
+          </ul>
 
-        {/* Enhanced Siri-style orb for mobile menu */}
-        <div className="md:hidden flex items-center relative z-10">
-          <button
-            className="flex items-center justify-center p-1 focus:outline-none"
-            onClick={async () => {
-              if (!menuOpen) {
-                setSiriActive(true);
-                if (siriAudioRef.current) {
-                  try {
-                    await siriAudioRef.current.play();
-                  } catch (e) {
-                    // Audio play failed, continue without sound
-                  }
-                }
-                setTimeout(() => {
-                  setMenuOpen(true);
-                  setSiriActive(false);
-                }, 1500);
-              } else {
-                setMenuOpen(false);
-              }
-            }}
-            aria-label="Toggle navigation menu"
-          >
-            <motion.div
-              animate={siriActive ? { 
-                scale: [1, 1.3, 1.1, 1.2, 1],
-                rotate: [0, 180, 360],
-              } : { 
-                scale: 1,
-                rotate: 0,
-              }}
-              transition={{ 
-                duration: siriActive ? 1.5 : 0.3,
-                ease: "easeInOut"
-              }}
-              className="relative w-14 h-14 rounded-full flex items-center justify-center overflow-hidden"
-              style={{
-                background: siriActive 
-                  ? 'conic-gradient(from 0deg, #4b2e83, #c5b4e3, #b7a57a, #ffc700, #85754d, #4b2e83)' 
-                  : 'linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3), rgba(197,180,227,0.2))',
-                boxShadow: siriActive 
-                  ? '0 0 30px 15px rgba(75,46,131,0.3), 0 0 60px 30px rgba(183,165,122,0.2)' 
-                  : '0 0 20px 8px rgba(75,46,131,0.2)'
-              }}
+          <div className="flex items-center gap-2">
+            <DarkModeToggle />
+
+            {/* Siri-style orb opens the menu on phones */}
+            <button
+              className="md:hidden w-11 h-11 grid place-items-center"
+              onClick={toggleMenu}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
             >
-              {/* Animated particles */}
-              {isMounted && siriActive && Array.from({ length: 8 }, (_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute w-1.5 h-1.5 rounded-full"
-                  style={{
-                    background: i % 2 ? '#b7a57a' : '#c5b4e3',
-                    left: '50%',
-                    top: '50%',
-                  }}
-                  animate={{
-                    x: [0, Math.cos(i * 45 * Math.PI / 180) * 25],
-                    y: [0, Math.sin(i * 45 * Math.PI / 180) * 25],
-                    scale: [0, 1.5, 0],
-                    opacity: [0, 1, 0],
-                  }}
-                  transition={{
-                    duration: 1.2,
-                    repeat: Infinity,
-                    delay: i * 0.1,
-                    ease: "easeInOut"
-                  }}
-                />
-              ))}
-              
-              {/* Central pulsing core */}
-              <motion.div
-                className="absolute w-6 h-6 rounded-full"
+              <motion.span
+                animate={siriActive ? { scale: [1, 1.25, 1.1, 1.18, 1], rotate: [0, 180, 360] } : { scale: 1, rotate: 0 }}
+                transition={{ duration: siriActive ? 1.5 : 0.2, ease: "easeInOut" }}
+                className="relative w-9 h-9 rounded-full grid place-items-center overflow-hidden"
                 style={{
-                  background: 'radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.3) 70%)',
+                  background: siriActive
+                    ? "conic-gradient(from 0deg, #4b2e83, #c5b4e3, #6a4fa3, #c5b4e3, #4b2e83)"
+                    : "var(--accent)",
                 }}
-                animate={siriActive ? {
-                  scale: [1, 1.8, 1.2, 1.5, 1],
-                  opacity: [0.8, 1, 0.9, 1, 0.8],
-                } : {
-                  scale: [1, 1.1, 1],
-                  opacity: [0.6, 0.8, 0.6],
-                }}
-                transition={{
-                  duration: siriActive ? 1.5 : 2,
-                  repeat: Infinity,
-                  repeatType: 'reverse',
-                  ease: "easeInOut"
-                }}
-              />
-              
-              {/* Outer ripple rings */}
-              {Array.from({ length: 3 }, (_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute rounded-full border border-white/40"
-                  style={{
-                    width: `${(i + 2) * 12}px`,
-                    height: `${(i + 2) * 12}px`,
-                  }}
-                  animate={siriActive ? {
-                    scale: [1, 1.5, 1.2],
-                    opacity: [0.6, 0.2, 0.4],
-                  } : {
-                    scale: 1,
-                    opacity: 0.3,
-                  }}
-                  transition={{
-                    duration: 1.5,
-                    repeat: siriActive ? Infinity : 0,
-                    delay: i * 0.2,
-                    ease: "easeOut"
-                  }}
-                />
-              ))}
-
-              {/* Rotating gradient overlay */}
-              <motion.div
-                className="absolute inset-0 rounded-full"
-                style={{
-                  background: 'conic-gradient(from 0deg, transparent, rgba(255,255,255,0.2), transparent)',
-                }}
-                animate={{
-                  rotate: siriActive ? [0, 360] : [0, 180, 360],
-                }}
-                transition={{
-                  duration: siriActive ? 2 : 4,
-                  repeat: Infinity,
-                  ease: "linear"
-                }}
-              />
-            </motion.div>
-            {typeof window !== 'undefined' && (
-              <audio ref={siriAudioRef} src="/siri-activate.mp3" preload="auto" />
-            )}
-          </button>
-        </div>
-
-        {/* Nav links with liquid glass hover effects */}
-        <ul className="hidden md:flex gap-2 sm:gap-4 md:gap-6 mx-auto relative z-10">
-          {navLinks.map(link => (
-            <li key={link.name}>
-              <motion.a
-                href={link.href}
-                className={`relative font-medium transition-colors px-3 py-2 rounded-2xl overflow-hidden group hover:text-accent ${
-                  link.href !== "/" && pathname.startsWith(link.href) ? "text-accent" : "text-ink/80"
-                }`}
-                whileHover={{ 
-                  scale: 1.05, 
-                  y: -2,
-                  boxShadow: "0 8px 25px rgba(0,0,0,0.1)"
-                }}
-                whileTap={{ scale: 0.95, y: 0 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-                onClick={() => setMenuOpen(false)}
               >
-                {/* Liquid glass hover background */}
-                <motion.div
-                  className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-2xl"
-                  style={{
-                    background: "linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1))",
-                    backdropFilter: "blur(10px)",
-                    border: "1px solid rgba(255,255,255,0.3)",
-                  }}
-                />
-                
-                {/* Floating micro-particles on hover */}
-                <div className="absolute inset-0 overflow-hidden rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                  {[...Array(3)].map((_, i) => (
-                    <motion.div
+                {siriActive &&
+                  Array.from({ length: 8 }, (_, i) => (
+                    <motion.span
                       key={i}
-                      className="absolute w-0.5 h-0.5 bg-white/60 rounded-full"
-                      style={{
-                        left: `${30 + i * 20}%`,
-                        top: `${40 + (i % 2) * 20}%`,
-                      }}
+                      className="absolute left-1/2 top-1/2 w-1 h-1 rounded-full bg-white"
                       animate={{
-                        y: [-3, -8, -3],
-                        opacity: [0.3, 0.8, 0.3],
+                        x: [0, Math.cos((i * Math.PI) / 4) * 16],
+                        y: [0, Math.sin((i * Math.PI) / 4) * 16],
+                        opacity: [0, 1, 0],
                       }}
-                      transition={{
-                        duration: 1.5 + i * 0.2,
-                        repeat: Infinity,
-                        delay: i * 0.1,
-                        ease: "easeInOut"
-                      }}
+                      transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.1, ease: "easeOut" }}
                     />
                   ))}
-                </div>
-                
-                <span className="relative z-10">{link.name}</span>
-              </motion.a>
-            </li>
-          ))}
-        </ul>
+                {[0, 1].map((i) => (
+                  <motion.span
+                    key={i}
+                    className="absolute rounded-full border border-white/40"
+                    style={{ width: 14 + i * 10, height: 14 + i * 10 }}
+                    animate={siriActive ? { scale: [1, 1.4, 1.1], opacity: [0.7, 0.2, 0.5] } : { scale: 1, opacity: 0.35 }}
+                    transition={{ duration: 1.5, repeat: siriActive ? Infinity : 0, delay: i * 0.2 }}
+                  />
+                ))}
+                <motion.span
+                  className="w-2.5 h-2.5 rounded-full bg-white"
+                  animate={siriActive ? { scale: [1, 1.8, 1.2, 1.5, 1] } : { scale: menuOpen ? 0.6 : 1 }}
+                  transition={{ duration: siriActive ? 1.5 : 0.2 }}
+                />
+              </motion.span>
+              <audio ref={siriAudioRef} src="/siri-activate.mp3" preload="auto" />
+            </button>
+          </div>
+        </nav>
 
-        {/* Enhanced Mobile menu with liquid glass */}
         <AnimatePresence>
           {menuOpen && (
             <motion.div
-              initial={{ 
-                opacity: 0, 
-                scale: 0.3,
-                y: -20,
-              }}
-              animate={{ 
-                opacity: 1, 
-                scale: 1,
-                y: 0,
-              }}
-              exit={{ 
-                opacity: 0, 
-                scale: 0.3,
-                y: -20,
-              }}
-              transition={{
-                type: "spring",
-                stiffness: 300,
-                damping: 25,
-                duration: 0.4
-              }}
-              className="absolute top-20 left-1/2 -translate-x-1/2 w-80 rounded-3xl shadow-2xl z-50 md:hidden border border-white/20 flex items-center justify-center py-8 overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, rgba(29,15,58,0.97) 0%, rgba(18,10,34,0.92) 100%)',
-                backdropFilter: "blur(20px)",
-                boxShadow: '0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(75,46,131,0.2)',
-              }}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease }}
+              className="md:hidden border-t border-line bg-surface"
             >
-              <ul className="flex flex-col items-center justify-center gap-3 p-4 w-full">
-                {navLinks.map((link, index) => (
-                  <motion.li 
-                    key={link.name}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ 
-                      delay: index * 0.1,
-                      duration: 0.3,
-                      ease: "easeOut"
-                    }}
-                    className="w-full"
-                  >
-                    <motion.a
+              <ul className="px-4 py-3">
+                {navLinks.map((link) => (
+                  <li key={link.name}>
+                    <a
                       href={link.href}
-                      className="block w-full text-center text-white font-medium transition-all px-6 py-3 text-lg rounded-3xl relative overflow-hidden"
-                      whileHover={{ 
-                        scale: 1.05,
-                        backgroundColor: 'rgba(75,46,131,0.2)',
-                        boxShadow: '0 0 20px rgba(75,46,131,0.3)',
-                      }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={{ type: 'spring', stiffness: 300, damping: 18 }}
                       onClick={() => setMenuOpen(false)}
+                      aria-current={isActive(link.href) ? "page" : undefined}
+                      className={`h-11 px-2 flex items-center rounded-lg text-[17px] transition-colors hover:bg-raised ${
+                        isActive(link.href) ? "text-accent font-medium" : "text-ink"
+                      }`}
                     >
-                      <motion.div
-                        className="absolute inset-0 bg-gradient-to-r from-uw-purple/20 via-uw-lavender/20 to-uw-gold/20 rounded-3xl"
-                        initial={{ x: '-100%' }}
-                        whileHover={{ x: '100%' }}
-                        transition={{ duration: 0.6 }}
-                      />
-                      <span className="relative z-10">{link.name}</span>
-                    </motion.a>
-                  </motion.li>
+                      {link.name}
+                    </a>
+                  </li>
                 ))}
               </ul>
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Dark mode toggle — visible on every screen size */}
-        <div className="relative z-10">
-          <DarkModeToggle />
-        </div>
-      </motion.nav>
+      </motion.header>
     </>
   );
 }

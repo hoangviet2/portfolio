@@ -3,7 +3,7 @@
 /* Class-based dark mode: DarkModeToggle adds/removes `.dark` on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* University of Washington palette */
+/* University of Washington palette. Purple is the brand accent; the rest is for the chessboard and the boot screen. */
 @theme {
   --color-uw-purple: #4b2e83;
   --color-uw-spirit-purple: #32006e;
@@ -11,47 +11,53 @@
   --color-uw-gold: #b7a57a;
   --color-uw-heritage-gold: #85754d;
   --color-uw-spirit-gold: #ffc700;
-  --color-uw-cream: #f7f3ea;
 
-  --shadow-glass: 0 4px 32px 0 rgba(75, 46, 131, 0.14);
-  --blur-xs: 2px;
-  --font-sans: "Inter", "SF Pro Display", system-ui, sans-serif;
+  --color-board-light: #ece8f4;
+  --color-board-dark: #6a4fa3;
 }
 
-/* Semantic tokens that flip with the theme */
+/* Semantic tokens that flip with the theme. One neutral ramp with a faint violet tint, three text roles, one accent. */
 :root {
-  --page: #fbf9f4;
+  --page: #f6f5f8;
   --surface: #ffffff;
-  --ink: #1f1236;
-  --muted: #5d5470;
-  --line: rgba(75, 46, 131, 0.14);
-  --accent: #4b2e83;
-  --accent-2: #85754d;
-  --chip: #f1ecf8;
+  --raised: #efedf3;
+  --ink: #18161d;
+  --muted: #55515f; /* secondary text, 7.0:1 on page */
+  --faint: #716c7b; /* meta and captions, 4.7:1 on page */
+  --line: rgba(24, 22, 29, 0.09);
+  --accent: #4b2e83; /* 10.4:1 on white */
+  --on-accent: #ffffff;
   color-scheme: light;
 }
 
 .dark {
-  --page: #120a22;
-  --surface: #1d1335;
-  --ink: #f5f1fb;
-  --muted: #b8aecb;
-  --line: rgba(197, 180, 227, 0.16);
-  --accent: #d4c39a;
-  --accent-2: #c5b4e3;
-  --chip: rgba(197, 180, 227, 0.12);
+  --page: #111015;
+  --surface: #18171d;
+  --raised: #222029;
+  --ink: #edecf1;
+  --muted: #a9a5b4;
+  --faint: #8a8696;
+  --line: rgba(237, 236, 241, 0.09);
+  --accent: #b9a5e0; /* 8.6:1 on page */
+  --on-accent: #111015;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-chip: var(--raised);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --color-accent-2: var(--accent-2);
-  --color-chip: var(--chip);
+  --color-on-accent: var(--on-accent);
+
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
@@ -60,28 +66,22 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
-  transition: background 0.3s, color 0.3s;
-}
-
-/* Soft UW glow behind the whole site */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(60rem 40rem at 85% -10%, rgba(75, 46, 131, 0.10), transparent 60%),
-    radial-gradient(50rem 30rem at -10% 110%, rgba(183, 165, 122, 0.14), transparent 60%);
-}
-
-.dark body::before {
-  background:
-    radial-gradient(60rem 40rem at 85% -10%, rgba(120, 80, 200, 0.22), transparent 60%),
-    radial-gradient(50rem 30rem at -10% 110%, rgba(183, 165, 122, 0.10), transparent 60%);
+  transition: background-color 0.2s, color 0.2s;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 6rem;
+  scroll-padding-top: 5rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

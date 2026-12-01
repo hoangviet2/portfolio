@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ChessArena from "./ChessArena";
+import ContactSection from "../components/ContactSection";
 
 export const metadata: Metadata = {
   title: "Chess Arena | Viet Hoang",
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function ChessPage() {
-  return <ChessArena />;
+  return (
+    <>
+      <ChessArena />
+      <ContactSection />
+    </>
+  );
 }

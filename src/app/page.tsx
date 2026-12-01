@@ -1,20 +1,21 @@
 "use client";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import ContactSection from "./components/ContactSection";
 
 // Dynamically import components to avoid SSR issues with no SSR
 const LoadingScreen = dynamic(() => import("./components/LoadingScreen"), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 bg-black flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+    <div className="fixed inset-0 bg-page flex items-center justify-center">
+      <div className="w-8 h-8 border-2 border-line border-t-accent rounded-full animate-spin"></div>
     </div>
   )
 });
 
 const HeroSection = dynamic(() => import("./components/HeroSection"), {
   ssr: false,
-  loading: () => <div className="min-h-screen bg-black"></div>
+  loading: () => <div className="min-h-screen"></div>
 });
 
 const ProjectsSection = dynamic(() => import("./components/ProjectsSection"), {
@@ -25,15 +26,7 @@ const AchievementsSection = dynamic(() => import("./components/AchievementsSecti
   ssr: false
 });
 
-const ToolsSection = dynamic(() => import("./components/ToolsSection"), {
-  ssr: false
-});
-
 const InteractiveSkillsSection = dynamic(() => import("./components/InteractiveSkillsSection"), {
-  ssr: false
-});
-
-const ChessBoardSection = dynamic(() => import("./components/ChessBoardSection"), {
   ssr: false
 });
 
@@ -79,8 +72,8 @@ export default function Home() {
   // Don't render anything until mounted to avoid hydration issues
   if (!mounted) {
     return (
-      <div className="fixed inset-0 bg-black flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+      <div className="fixed inset-0 bg-page flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-line border-t-accent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -90,16 +83,15 @@ export default function Home() {
       {showLoading && <LoadingScreen onComplete={handleLoadingComplete} />}
       
       {showContent && (
-        <main className="flex flex-col items-center w-full min-h-screen">
+        <main className="w-full min-h-screen">
           <HeroSection />
           <StatsSection />
           <ProjectsSection />
           <AchievementsSection />
-          <ToolsSection />
           <InteractiveSkillsSection />
-          <ChessBoardSection />
           <AboutSection />
           <EducationSection />
+          <ContactSection />
         </main>
       )}
     </>

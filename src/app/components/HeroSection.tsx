@@ -1,295 +1,77 @@
 "use client";
-import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import HeroBoard from "./HeroBoard";
 
-const ballVariants = {
-  animate: {
-    x: [0, 60, 0, -40, 0],
-    y: [0, 40, 80, 20, 0],
-    transition: {
-      duration: 16,
-      repeat: Infinity,
-      ease: "easeInOut",
-    },
-  },
+const greetings = ["Hello", "Xin chào", "Hola", "Bonjour", "Hallo", "Ciao", "こんにちは", "안녕하세요", "你好", "Olá", "नमस्ते"];
+
+const ease = [0.22, 1, 0.36, 1] as const;
+const rise = {
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease } },
 };
 
-const greetings = [
-  "Hello",
-  "Hola", 
-  "Bonjour",
-  "Hallo",
-  "Ciao",
-  "こんにちは",
-  "안녕하세요",
-  "Привет",
-  "مرحبا",
-  "नमस्ते",
-  "你好",
-  "Olá",
-  "ഹലോ", // Malayalam
-  "வணக்கம்", // Tamil
-  "నమస్కారం" // Telugu
-];
-
 export default function HeroSection() {
-  const [currentGreeting, setCurrentGreeting] = useState(0);
+  const [i, setI] = useState(0);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentGreeting((prev) => (prev + 1) % greetings.length);
-    }, 2000);
-
-    return () => clearInterval(interval);
+    const t = setInterval(() => setI((n) => (n + 1) % greetings.length), 2400);
+    return () => clearInterval(t);
   }, []);
 
   return (
-    <motion.section
-      className="w-full min-h-screen flex flex-col justify-center items-start text-left relative overflow-hidden px-4 md:px-8 lg:px-16 max-w-7xl mx-auto pt-24 md:pt-16"
-      initial={{ 
-        opacity: 0, 
-        y: 40,
-        filter: "blur(20px)"
-      }}
-      animate={{ 
-        opacity: 1, 
-        y: 0,
-        filter: "blur(0px)"
-      }}
-      transition={{ 
-        duration: 1.2, 
-        ease: 'easeOut',
-        delay: 0.3
-      }}
-    >
-      <div className="z-10 flex flex-col items-start w-full">
-        {/* Animated Hello in multiple languages */}
-        <motion.div
-          initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.8, delay: 0.5 }}
-          className="mb-6 md:mb-8 h-12 flex items-center"
-        >
-          <motion.h2
-            key={currentGreeting}
-            initial={{ opacity: 0, y: 20, scale: 0.9, filter: "blur(5px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -20, scale: 1.1 }}
-            transition={{ 
-              duration: 0.6,
-              ease: "easeOut"
-            }}
-            className="text-xl md:text-2xl font-medium text-ink"
-          >
-            {greetings[currentGreeting]}
-          </motion.h2>
-        </motion.div>
-
-        {/* Main heading - Your Name with gradient */}
-        <motion.div
-          initial={{ opacity: 0, y: 30, filter: "blur(15px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.8, delay: 0.7 }}
-          className="mb-8 md:mb-12"
-        >
-          <h1 className="text-6xl md:text-8xl lg:text-9xl font-bold leading-none tracking-tight">
+    <section className="w-full max-w-6xl mx-auto px-6 md:px-8 pt-32 pb-16 md:min-h-[100svh] grid md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] gap-14 md:gap-16 items-center">
+      <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}>
+        <motion.p variants={rise} className="h-7 text-lg text-muted" aria-hidden>
+          <AnimatePresence mode="wait" initial={false}>
             <motion.span
-              className="block bg-gradient-to-r from-uw-purple via-[#6d4fb0] to-uw-heritage-gold dark:from-uw-lavender dark:via-uw-gold dark:to-uw-spirit-gold text-transparent bg-clip-text"
-              whileHover={{ scale: 1.05 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+              key={i}
+              className="inline-block"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
             >
-              Viet
+              {greetings[i]}
             </motion.span>
-            <motion.span
-              className="block bg-gradient-to-r from-uw-heritage-gold via-uw-purple to-uw-spirit-purple dark:from-uw-gold dark:via-uw-lavender dark:to-white text-transparent bg-clip-text"
-              whileHover={{ scale: 1.05 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-            >
-              Hoang
-            </motion.span>
-          </h1>
-        </motion.div>
+          </AnimatePresence>
+        </motion.p>
 
-        {/* Role/Title */}
-        <motion.div
-          initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.6, delay: 0.9 }}
-          className="mb-8 md:mb-12"
+        <motion.h1
+          variants={rise}
+          className="mt-3 text-[56px] md:text-[88px] font-semibold leading-[0.95] tracking-[-0.035em] text-ink"
         >
-          <h2 className="text-3xl md:text-5xl font-bold text-ink">
-            Software engineer · AI builder
-          </h2>
-        </motion.div>
+          Viet Hoang
+        </motion.h1>
 
-        {/* Description */}
-        <motion.div
-          initial={{ opacity: 0, y: 20, filter: "blur(8px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.6, delay: 1.1 }}
-          className="mb-12 max-w-2xl"
-        >
-          <p className="text-lg md:text-xl leading-relaxed text-muted">
-            Computer Science and Systems student at the University of Washington. I build AI-powered apps people actually use — multi-agent RAG advising tools, App Store apps, and agent systems on AWS.
-          </p>
-        </motion.div>
+        <motion.p variants={rise} className="mt-6 max-w-xl text-lg md:text-xl leading-8 text-muted">
+          I study Computer Science and Systems at the University of Washington and build AI products, from
+          multi-agent advising tools to agent systems on AWS. I also compete in ICPC, and I play a lot of chess.
+        </motion.p>
 
-        {/* CTA Buttons with Liquid Glass Effect */}
-        <motion.div
-          initial={{ opacity: 0, y: 20, filter: "blur(8px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.6, delay: 1.3 }}
-          className="flex flex-col sm:flex-row gap-4"
-        >
-          {/* View My Work Button - Liquid Glass */}
-          <motion.a
-            href="/projects/"
-            whileHover={{ 
-              scale: 1.05,
-              boxShadow: "0 20px 40px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.2)"
-            }}
-            whileTap={{ scale: 0.97 }}
-            className="group relative inline-block px-8 py-4 font-semibold text-lg rounded-3xl overflow-hidden transition-all duration-300"
-            style={{
-              background: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
-              backdropFilter: "blur(20px)",
-              border: "1px solid rgba(255,255,255,0.2)",
-              boxShadow: "0 8px 32px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.1)"
-            }}
+        <motion.div variants={rise} className="mt-10 flex flex-wrap gap-3">
+          <a
+            href="#projects"
+            className="h-12 px-5 inline-flex items-center rounded-[10px] bg-accent text-on-accent font-medium transition-[opacity,transform] hover:opacity-90 active:scale-[0.98]"
           >
-            {/* Liquid effect background */}
-            <motion.div
-              className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-3xl"
-              style={{
-                background: "linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3))",
-              }}
-              animate={{
-                background: [
-                  "linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3))",
-                  "linear-gradient(225deg, rgba(183,165,122,0.3), rgba(197,180,227,0.3))",
-                  "linear-gradient(315deg, rgba(197,180,227,0.3), rgba(75,46,131,0.3))",
-                  "linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3))"
-                ]
-              }}
-              transition={{
-                duration: 3,
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
-            />
-            
-            {/* Floating particles */}
-            <div className="absolute inset-0 overflow-hidden rounded-3xl">
-              {[...Array(6)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute w-1 h-1 bg-white/40 rounded-full"
-                  style={{
-                    left: `${20 + i * 10}%`,
-                    top: `${30 + (i % 2) * 40}%`,
-                  }}
-                  animate={{
-                    y: [-10, -20, -10],
-                    opacity: [0.3, 0.8, 0.3],
-                    scale: [1, 1.2, 1],
-                  }}
-                  transition={{
-                    duration: 2 + i * 0.3,
-                    repeat: Infinity,
-                    delay: i * 0.2,
-                    ease: "easeInOut"
-                  }}
-                />
-              ))}
-            </div>
-            
-            <span className="relative z-10 text-ink">View My Work</span>
-          </motion.a>
-
-          {/* Get In Touch Button - Same Liquid Glass Effect */}
-          <motion.a
-            href="#education"
-            whileHover={{ 
-              scale: 1.05,
-              boxShadow: "0 20px 40px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.2)"
-            }}
-            whileTap={{ scale: 0.97 }}
-            className="group relative inline-block px-8 py-4 font-semibold text-lg rounded-3xl overflow-hidden transition-all duration-300"
-            style={{
-              background: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
-              backdropFilter: "blur(20px)",
-              border: "1px solid rgba(255,255,255,0.2)",
-              boxShadow: "0 8px 32px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.1)"
-            }}
+            See my projects
+          </a>
+          <a
+            href="/resume.pdf"
+            className="h-12 px-5 inline-flex items-center rounded-[10px] border border-line bg-surface text-ink font-medium transition-colors hover:bg-raised"
           >
-            {/* Liquid effect background - Same as View My Work */}
-            <motion.div
-              className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-3xl"
-              style={{
-                background: "linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3))",
-              }}
-              animate={{
-                background: [
-                  "linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3))",
-                  "linear-gradient(225deg, rgba(183,165,122,0.3), rgba(197,180,227,0.3))",
-                  "linear-gradient(315deg, rgba(197,180,227,0.3), rgba(75,46,131,0.3))",
-                  "linear-gradient(135deg, rgba(75,46,131,0.3), rgba(183,165,122,0.3))"
-                ]
-              }}
-              transition={{
-                duration: 3,
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
-            />
-            
-            {/* Floating particles - Same as View My Work */}
-            <div className="absolute inset-0 overflow-hidden rounded-3xl">
-              {[...Array(6)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute w-1 h-1 bg-white/40 rounded-full"
-                  style={{
-                    left: `${20 + i * 10}%`,
-                    top: `${30 + (i % 2) * 40}%`,
-                  }}
-                  animate={{
-                    y: [-10, -20, -10],
-                    opacity: [0.3, 0.8, 0.3],
-                    scale: [1, 1.2, 1],
-                  }}
-                  transition={{
-                    duration: 2 + i * 0.3,
-                    repeat: Infinity,
-                    delay: i * 0.2,
-                    ease: "easeInOut"
-                  }}
-                />
-              ))}
-            </div>
-            
-            <span className="relative z-10 text-ink">View Education</span>
-          </motion.a>
+            Download résumé
+          </a>
         </motion.div>
-      </div>
+      </motion.div>
 
-      {/* Subtle background elements */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden>
-        <motion.div
-          variants={ballVariants}
-          animate="animate"
-          className="w-32 h-32 md:w-48 md:h-48 rounded-full blur-3xl absolute top-20 right-10 md:top-32 md:right-32 opacity-30"
-        >
-          <div className="w-full h-full rounded-full bg-gradient-to-br from-uw-purple via-uw-lavender to-uw-gold dark:from-uw-purple dark:to-uw-lavender" />
-        </motion.div>
-        <motion.div
-          variants={ballVariants}
-          animate="animate"
-          className="w-24 h-24 md:w-32 md:h-32 rounded-full blur-2xl absolute bottom-32 left-10 md:bottom-48 md:left-32 opacity-20"
-        >
-          <div className="w-full h-full rounded-full bg-gradient-to-br from-uw-gold via-uw-lavender to-uw-lavender dark:from-uw-gold dark:to-uw-purple" />
-        </motion.div>
-      </div>
-    </motion.section>
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.2, ease }}
+      >
+        <HeroBoard />
+      </motion.div>
+    </section>
   );
 }

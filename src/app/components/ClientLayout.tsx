@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { MotionConfig } from "framer-motion";
 
 // Dynamically import client-side components with no SSR
 const AppleCursor = dynamic(() => import("./AppleCursor"), {
@@ -26,8 +27,9 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
     setMounted(true);
   }, []);
 
+  // reducedMotion="user": framer-motion skips transform/layout animations when the OS asks for less motion
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {mounted && (
         <>
           <AppleCursor />
@@ -36,6 +38,6 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
         </>
       )}
       {children}
-    </>
+    </MotionConfig>
   );
 }

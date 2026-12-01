@@ -1,81 +1,43 @@
-"use client";
-import { motion } from "framer-motion";
+import Section from "./Section";
 
-const educationItems = [
+const rows = [
   {
-    school: "University of Washington Tacoma",
-    dates: "Expected May 2028",
-    program: "B.S. Computer Science and Systems",
-    highlights: [
-      "Competitive programmer (C++) — ICPC Pacific Northwest Regional 2026: 1st place, Washington Division 2, Bronze Medal."
-    ]
+    when: "Sep 2026 – May 2028",
+    title: "University of Washington",
+    detail: "B.S. Computer Science and Systems, expected May 2028",
+    note: "Competitive programmer in C++. ICPC Pacific Northwest Regional 2026: 1st place, Washington Division 2, Bronze Medal.",
   },
-  {
-    school: "Green River College",
-    dates: "September 2024 - August 2026",
-    program: "Associate in Computer Science",
-    highlights: [
-      "Relevant coursework: Calculus I, II, III; Topics in Linear Algebra; Discrete Structures."
-    ]
-  }
+];
+
+const leadership = [
+  { title: "President, AI Club", detail: "Organized hands-on AI learning opportunities for students." },
+  { title: "Founder and director, Gator Hacks", detail: "A student hackathon that brings students and industry professionals together." },
 ];
 
 export default function EducationSection() {
   return (
-    <motion.section
-      id="education"
-      className="w-full max-w-5xl px-4 py-20 mx-auto"
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.8, ease: "easeOut" }}
-    >
-      <div className="text-center mb-10">
-        <h2 className="text-3xl md:text-4xl font-bold text-ink">
-          Education
-        </h2>
-        <p className="text-muted mt-2">
-          Currently pursuing my degree while building real-world projects.
-        </p>
-      </div>
-
-      <div className="grid gap-6">
-        {educationItems.map((item) => (
-          <motion.div
-            key={item.school}
-            initial={{ opacity: 0, scale: 0.97 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="relative rounded-3xl border border-line bg-surface/80 shadow-glass p-8 overflow-hidden"
-          >
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-uw-purple via-uw-lavender to-uw-gold" />
-
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <h3 className="text-2xl font-semibold text-ink">
-                  {item.school}
-                </h3>
-                <p className="text-muted">
-                  {item.program}
-                </p>
-              </div>
-              <span className="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-chip text-ink/80">
-                {item.dates}
-              </span>
+    <Section id="education" title="Education and leadership">
+      <ul className="border-b border-line">
+        {rows.map((r) => (
+          <li key={r.title} className="grid gap-x-8 gap-y-2 py-6 border-t border-line md:grid-cols-[9.5rem_minmax(0,1fr)]">
+            <p className="text-sm text-faint tabular-nums">{r.when}</p>
+            <div className="max-w-2xl">
+              <h3 className="text-lg font-semibold text-ink">{r.title}</h3>
+              <p className="mt-1 text-sm text-muted">{r.detail}</p>
+              <p className="mt-3 text-[15px] leading-6 text-muted">{r.note}</p>
             </div>
-
-            <ul className="mt-6 space-y-3 text-muted">
-              {item.highlights.map((highlight) => (
-                <li key={highlight} className="flex items-start gap-3">
-                  <span className="mt-1 h-2 w-2 rounded-full bg-accent" />
-                  <span>{highlight}</span>
-                </li>
-              ))}
-            </ul>
-          </motion.div>
+          </li>
         ))}
-      </div>
-    </motion.section>
+        {leadership.map((l) => (
+          <li key={l.title} className="grid gap-x-8 gap-y-2 py-6 border-t border-line md:grid-cols-[9.5rem_minmax(0,1fr)]">
+            <p className="text-sm text-faint">Leadership</p>
+            <div className="max-w-2xl">
+              <h3 className="text-lg font-semibold text-ink">{l.title}</h3>
+              <p className="mt-1 text-[15px] leading-6 text-muted">{l.detail}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }

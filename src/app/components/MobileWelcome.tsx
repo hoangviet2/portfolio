@@ -6,223 +6,78 @@ interface MobileWelcomeProps {
   onComplete: () => void;
 }
 
+const welcomeText = "Welcome to my portfolio";
+const typingSpeed = 90; // ms per character
+const pauseAfterComplete = 1000;
+
+// Typing welcome shown once, on a phone's first visit.
 export default function MobileWelcome({ onComplete }: MobileWelcomeProps) {
-  const [currentText, setCurrentText] = useState("");
-  const [showCursor, setShowCursor] = useState(true);
+  const [text, setText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
-  
-  const welcomeText = "Welcome to my portfolio";
-  const typingSpeed = 100; // milliseconds per character
-  const pauseAfterComplete = 1000; // pause after typing is complete
+  const typing = text.length > 0 && text.length < welcomeText.length;
 
   useEffect(() => {
-    let timeoutId: NodeJS.Timeout;
-    
-    if (currentText.length < welcomeText.length) {
-      timeoutId = setTimeout(() => {
-        setCurrentText(welcomeText.slice(0, currentText.length + 1));
-      }, typingSpeed);
+    let id: ReturnType<typeof setTimeout>;
+    if (text.length < welcomeText.length) {
+      id = setTimeout(() => setText(welcomeText.slice(0, text.length + 1)), typingSpeed);
     } else if (!isComplete) {
-      // Typing is complete, wait a moment then trigger completion
-      timeoutId = setTimeout(() => {
+      id = setTimeout(() => {
         setIsComplete(true);
-        setTimeout(onComplete, 500); // Small delay before showing navbar
+        setTimeout(onComplete, 400);
       }, pauseAfterComplete);
     }
-
-    return () => clearTimeout(timeoutId);
-  }, [currentText, isComplete, onComplete]);
-
-  // Cursor blinking effect
-  useEffect(() => {
-    const cursorInterval = setInterval(() => {
-      setShowCursor(prev => !prev);
-    }, 500);
-
-    return () => clearInterval(cursorInterval);
-  }, []);
+    return () => clearTimeout(id);
+  }, [text, isComplete, onComplete]);
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        transition={{ duration: 0.5 }}
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-white dark:bg-black md:hidden"
-      >
-        {/* Siri-style animated background */}
-        <div className="absolute inset-0 overflow-hidden">
-          {/* Animated gradient orbs */}
-          <motion.div
-            animate={{
-              scale: [1, 1.2, 1],
-              opacity: [0.3, 0.6, 0.3],
-            }}
-            transition={{
-              duration: 3,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-            className="absolute top-1/4 left-1/4 w-32 h-32 rounded-full bg-gradient-to-r from-uw-purple/30 to-uw-lavender/30 blur-xl"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: isComplete ? 0 : 1 }}
+      transition={{ duration: 0.4 }}
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-page md:hidden px-8"
+    >
+      {/* Orb that "speaks" while the text types */}
+      <div className="relative w-20 h-20 mb-10 grid place-items-center">
+        {[0, 1, 2].map((i) => (
+          <motion.span
+            key={i}
+            className="absolute rounded-full border border-accent/25"
+            style={{ inset: -(i + 1) * 8 }}
+            animate={typing ? { scale: [1, 1.08, 1], opacity: [0.4, 0.8, 0.4] } : { scale: 1, opacity: 0.4 }}
+            transition={{ duration: 1 + i * 0.2, repeat: typing ? Infinity : 0, delay: i * 0.1 }}
           />
-          <motion.div
-            animate={{
-              scale: [1.2, 1, 1.2],
-              opacity: [0.4, 0.7, 0.4],
-            }}
-            transition={{
-              duration: 4,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: 1
-            }}
-            className="absolute bottom-1/3 right-1/4 w-40 h-40 rounded-full bg-gradient-to-r from-uw-gold/30 to-uw-purple/30 blur-xl"
+        ))}
+        <motion.span
+          className="w-20 h-20 rounded-full bg-accent grid place-items-center"
+          animate={typing ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+          transition={{ duration: 0.8, repeat: typing ? Infinity : 0 }}
+        >
+          <motion.span
+            className="w-7 h-7 rounded-full bg-on-accent"
+            animate={typing ? { scale: [0.8, 1, 0.8] } : { scale: 0.8 }}
+            transition={{ duration: 0.6, repeat: typing ? Infinity : 0 }}
           />
-          <motion.div
-            animate={{
-              scale: [1, 1.3, 1],
-              opacity: [0.2, 0.5, 0.2],
-            }}
-            transition={{
-              duration: 5,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: 2
-            }}
-            className="absolute top-1/2 right-1/3 w-24 h-24 rounded-full bg-gradient-to-r from-uw-lavender/30 to-uw-gold/30 blur-xl"
-          />
-        </div>
+        </motion.span>
+      </div>
 
-        {/* Main content container */}
-        <div className="relative z-10 text-center px-8">
-          {/* Siri-style voice visualization */}
-          <motion.div
-            className="flex justify-center items-center mb-8"
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-          >
-            <div className="relative">
-              {/* Central orb */}
-              <motion.div
-                animate={{
-                  scale: currentText.length > 0 ? [1, 1.1, 1] : 1,
-                  boxShadow: currentText.length > 0 
-                    ? [
-                        "0 0 20px rgba(75,46,131,0.3)",
-                        "0 0 40px rgba(75,46,131,0.6)",
-                        "0 0 20px rgba(75,46,131,0.3)"
-                      ]
-                    : "0 0 20px rgba(75,46,131,0.3)"
-                }}
-                transition={{
-                  duration: 0.8,
-                  repeat: currentText.length > 0 ? Infinity : 0,
-                  ease: "easeInOut"
-                }}
-                className="w-20 h-20 rounded-full bg-gradient-to-r from-uw-purple via-uw-lavender to-uw-gold flex items-center justify-center"
-              >
-                <motion.div
-                  animate={{
-                    scale: currentText.length > 0 ? [0.8, 1, 0.8] : 0.8,
-                  }}
-                  transition={{
-                    duration: 0.6,
-                    repeat: currentText.length > 0 ? Infinity : 0,
-                    ease: "easeInOut"
-                  }}
-                  className="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center"
-                >
-                  <div className="w-6 h-6 rounded-full bg-gradient-to-r from-uw-purple to-uw-spirit-purple" />
-                </motion.div>
-              </motion.div>
-
-              {/* Surrounding animated rings */}
-              {[...Array(3)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute inset-0 rounded-full border border-white/20"
-                  style={{
-                    width: `${100 + (i + 1) * 20}%`,
-                    height: `${100 + (i + 1) * 20}%`,
-                    left: `${-((i + 1) * 10)}%`,
-                    top: `${-((i + 1) * 10)}%`,
-                  }}
-                  animate={{
-                    scale: currentText.length > 0 ? [1, 1.1, 1] : 1,
-                    opacity: currentText.length > 0 ? [0.3, 0.6, 0.3] : 0.3,
-                  }}
-                  transition={{
-                    duration: 1 + i * 0.2,
-                    repeat: currentText.length > 0 ? Infinity : 0,
-                    ease: "easeInOut",
-                    delay: i * 0.1
-                  }}
-                />
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Typing text */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
+      <p className="text-2xl font-medium text-ink text-center" aria-live="polite">
+        {text}
+        <span className="inline-block w-0.5 h-6 ml-1 align-[-4px] bg-accent animate-[blink_1s_steps(1)_infinite]" />
+      </p>
+      <AnimatePresence>
+        {text.length === welcomeText.length && (
+          <motion.p
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="text-center"
-          >
-            <div className="text-2xl font-medium text-ink mb-2">
-              <span>{currentText}</span>
-              <motion.span
-                animate={{ opacity: showCursor ? 1 : 0 }}
-                transition={{ duration: 0.1 }}
-                className="inline-block w-0.5 h-6 bg-uw-gold ml-1"
-              />
-            </div>
-            
-            {/* Subtitle that appears after typing */}
-            <AnimatePresence>
-              {currentText.length === welcomeText.length && (
-                <motion.p
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.3 }}
-                  className="text-sm text-muted"
-                >
-                  Viet Hoang
-                </motion.p>
-              )}
-            </AnimatePresence>
-          </motion.div>
-
-          {/* Loading indicator */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: isComplete ? 0 : 1 }}
             transition={{ duration: 0.3 }}
-            className="absolute bottom-12 left-1/2 transform -translate-x-1/2"
+            className="mt-2 text-muted"
           >
-            <div className="flex space-x-1">
-              {[...Array(3)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  animate={{
-                    scale: [1, 1.2, 1],
-                    opacity: [0.5, 1, 0.5],
-                  }}
-                  transition={{
-                    duration: 0.8,
-                    repeat: Infinity,
-                    delay: i * 0.2,
-                    ease: "easeInOut"
-                  }}
-                  className="w-2 h-2 rounded-full bg-uw-gold"
-                />
-              ))}
-            </div>
-          </motion.div>
-        </div>
-      </motion.div>
-    </AnimatePresence>
+            Viet Hoang
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      <style>{`@keyframes blink { 50% { opacity: 0 } }`}</style>
+    </motion.div>
   );
 }
