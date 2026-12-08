@@ -16,7 +16,7 @@ export default function HeroBoard() {
   const [focus, setFocus] = useState(0);
 
   useEffect(() => {
-    loadSukhoiNet("/chess-bot/sukhoi-bot")
+    loadSukhoiNet("/chess-bot/pawn-sukhoi35")
       .then((n) => {
         setNet(n);
         setStatus("ready");
@@ -105,7 +105,7 @@ export default function HeroBoard() {
           </ul>
         )}
         <p className="mt-3 text-sm text-faint">
-          {net ? `${Math.round(net.params / 1000)}k-parameter` : "A small"} network trained on my own games, running in
+          {net ? `${(net.params / 1e6).toFixed(2)}M-parameter` : "A small"} transformer fine-tuned on my own games, running in
           your browser.{" "}
           <a href="/chess/" className="text-accent underline-offset-4 hover:underline">
             Play a full game

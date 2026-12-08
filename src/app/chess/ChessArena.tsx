@@ -5,7 +5,7 @@ import { Chess, type Square, type PieceSymbol, type Color } from "chess.js";
 import { loadSukhoiNet, sampleMove, scoreMoves, type MoveScore, type SukhoiNet } from "./lib/sukhoiNet";
 
 const FILES = "abcdefgh";
-const MODEL_URL = "/chess-bot/sukhoi-bot";
+const MODEL_URL = "/chess-bot/pawn-sukhoi35";
 const BOT_DELAY_MS = 450;
 
 type NetStatus = "loading" | "ready" | "missing";
@@ -360,12 +360,16 @@ export default function ChessArena() {
                 games.
               </li>
               <li>
-                <strong className="text-ink">Model:</strong> 6-block residual CNN, 64 channels
-                {net ? `, ${(net.params / 1000).toFixed(0)}k parameters, ${(net.bytes / 1024).toFixed(0)} KB` : ""}.
+                <strong className="text-ink">Model:</strong>{" "}
+                <a href="https://github.com/d3xvn/pawn" className="text-accent underline-offset-4 hover:underline">
+                  Pawn
+                </a>
+                , an 8-layer chess transformer that plays at roughly 2000 strength with no search
+                {net ? `, ${(net.params / 1e6).toFixed(2)}M parameters, ${(net.bytes / 1024 / 1024).toFixed(1)} MB` : ""}.
               </li>
               <li>
-                <strong className="text-ink">Training:</strong> learns to predict my next move
-                {net?.manifest.valTop1 ? `. It matches my exact move ${(net.manifest.valTop1 * 100).toFixed(0)}% of the time on unseen games` : ""}.
+                <strong className="text-ink">Training:</strong> fine-tuned to predict my next move
+                {net?.manifest.valTop1 ? `. It matches my exact move ${(net.manifest.valTop1 * 100).toFixed(0)}% of the time on my 500 most recent games, which it never saw` : ""}.
               </li>
             </ul>
           </Card>

@@ -1,31 +1,25 @@
-// Pure-TypeScript inference for SukhoiNet (see chess-bot/sukhoi_bot.py).
-// The network is tiny (~460k params), so a hand-written conv loop runs in well under 100ms
-// and the site needs no ML runtime — just the fp16 weights in /public/chess-bot/.
+// Pure-TypeScript inference for Pawn (github.com/d3xvn/pawn, MIT), an 8-layer chess transformer
+// fine-tuned on Sukhoi35's games (chess-bot/Pawn_finetune_Sukhoi35.ipynb). One forward pass per
+// move, no search, no ML runtime: the weights are read straight from the .safetensors checkpoint.
+// The forward pass mirrors the PyTorch `Pawn` class in that notebook; keep them in step.
 
-export interface SukhoiManifest {
-  name: string;
-  player: string;
-  channels: number;
-  blocks: number;
-  inPlanes: number;
-  dtype: "float16";
-  valTop1?: number;
-  tensors: { name: string; shape: number[]; offset: number; length: number }[];
-}
-
-interface Layer {
-  w: Float32Array;
-  b: Float32Array;
-  cout: number;
-  cin: number;
-  k: number;
+export interface PawnConfig {
+  dim: number;
+  layers: number;
+  heads: number;
+  mlp_mult: number;
+  gab_pool: number;
+  gab_hidden: number;
+  gab_templates: number;
+  policy_dim: number;
+  valTop1?: number; // top-1 match on Sukhoi35's 500 most recent games (held out from fine-tuning)
 }
 
 export interface SukhoiNet {
-  manifest: SukhoiManifest;
+  manifest: PawnConfig;
   params: number;
   bytes: number;
-  layers: Layer[];
+  w: Map<string, Float32Array>;
 }
 
 export interface MoveScore {
@@ -35,119 +29,198 @@ export interface MoveScore {
   prob: number;
 }
 
-function halfToFloat(h: number): number {
-  const s = h & 0x8000 ? -1 : 1;
-  const e = (h >> 10) & 0x1f;
-  const f = h & 0x03ff;
-  if (e === 0) return s * f * 2 ** -24;
-  if (e === 31) return f ? NaN : s * Infinity;
-  return s * (1 + f / 1024) * 2 ** (e - 15);
+function parseSafetensors(buf: ArrayBuffer) {
+  const n = Number(new DataView(buf).getBigUint64(0, true));
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
+  const w = new Map<string, Float32Array>();
+  let params = 0;
+  for (const [name, t] of Object.entries<{ dtype: string; data_offsets: [number, number] }>(header)) {
+    if (name === "__metadata__") continue;
+    const [a, b] = t.data_offsets;
+    const bytes = new Uint8Array(buf, 8 + n + a, b - a).slice().buffer; // copy: offsets aren't aligned
+    let out: Float32Array;
+    if (t.dtype === "F32") out = new Float32Array(bytes);
+    else if (t.dtype === "BF16") {
+      const h = new Uint16Array(bytes);
+      out = new Float32Array(h.length);
+      const u = new Uint32Array(out.buffer);
+      for (let i = 0; i < h.length; i++) u[i] = h[i] << 16;
+    } else throw new Error(`unsupported dtype ${t.dtype}`);
+    w.set(name, out);
+    params += out.length;
+  }
+  return { w, params };
 }
 
 export async function loadSukhoiNet(baseUrl: string): Promise<SukhoiNet> {
-  const [manifestRes, binRes] = await Promise.all([fetch(`${baseUrl}.json`), fetch(`${baseUrl}.bin`)]);
-  if (!manifestRes.ok || !binRes.ok) throw new Error("Viet weights not found");
-  const manifest: SukhoiManifest = await manifestRes.json();
+  const [cfgRes, binRes] = await Promise.all([fetch(`${baseUrl}.json`), fetch(`${baseUrl}.safetensors`)]);
+  if (!cfgRes.ok || !binRes.ok) throw new Error("Viet weights not found");
+  const manifest: PawnConfig = await cfgRes.json();
   const buf = await binRes.arrayBuffer();
-  const halves = new Uint16Array(buf);
-  const byName = new Map(manifest.tensors.map((t) => [t.name, t]));
-  const read = (name: string) => {
-    const t = byName.get(name);
-    if (!t) throw new Error(`missing tensor ${name}`);
-    const out = new Float32Array(t.length);
-    for (let i = 0; i < t.length; i++) out[i] = halfToFloat(halves[t.offset + i]);
-    return { data: out, shape: t.shape };
-  };
-  const layers: Layer[] = [];
-  const nLayers = 1 + manifest.blocks * 2 + 1;
-  for (let i = 0; i < nLayers; i++) {
-    const w = read(`${i}.w`);
-    layers.push({ w: w.data, b: read(`${i}.b`).data, cout: w.shape[0], cin: w.shape[1], k: w.shape[2] });
-  }
-  return { manifest, params: halves.length, bytes: buf.byteLength, layers };
+  return { manifest, bytes: buf.byteLength, ...parseSafetensors(buf) };
 }
 
-// Conv over an 8x8 board with "same" padding; input/output laid out [channel][rank][file].
-function conv(x: Float32Array, { w, b, cout, cin, k }: Layer, relu: boolean, residual?: Float32Array) {
-  const out = new Float32Array(cout * 64);
-  const pad = k >> 1;
-  for (let o = 0; o < cout; o++) {
-    const ob = o * 64;
-    out.fill(b[o], ob, ob + 64);
-    for (let i = 0; i < cin; i++) {
-      const xb = i * 64;
-      const wb = (o * cin + i) * k * k;
-      for (let ky = 0; ky < k; ky++) {
-        const dy = ky - pad;
-        const y0 = Math.max(0, -dy);
-        const y1 = Math.min(8, 8 - dy);
-        for (let kx = 0; kx < k; kx++) {
-          const wv = w[wb + ky * k + kx];
-          if (wv === 0) continue;
-          const dx = kx - pad;
-          const x0 = Math.max(0, -dx);
-          const x1 = Math.min(8, 8 - dx);
-          for (let y = y0; y < y1; y++) {
-            const row = ob + y * 8;
-            const src = xb + (y + dy) * 8 + dx;
-            for (let xx = x0; xx < x1; xx++) out[row + xx] += wv * x[src + xx];
-          }
-        }
-      }
+// y[T][out] = x[T][in] · W[out][in]ᵀ + b
+function linear(x: Float32Array, T: number, W: Float32Array, out: number, b?: Float32Array) {
+  const inn = W.length / out;
+  const y = new Float32Array(T * out);
+  for (let t = 0; t < T; t++) {
+    const xt = t * inn;
+    for (let o = 0; o < out; o++) {
+      const wo = o * inn;
+      let s = b ? b[o] : 0;
+      for (let i = 0; i < inn; i++) s += x[xt + i] * W[wo + i];
+      y[t * out + o] = s;
     }
   }
-  if (residual) for (let i = 0; i < out.length; i++) out[i] += residual[i];
-  if (relu) for (let i = 0; i < out.length; i++) if (out[i] < 0) out[i] = 0;
-  return out;
+  return y;
 }
 
-const PIECE_CODE: Record<string, number> = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
+// RMSNorm (b undefined) or LayerNorm over rows of length w.length, eps 1e-5.
+function norm(x: Float32Array, w: Float32Array, b?: Float32Array) {
+  const D = w.length;
+  const y = new Float32Array(x.length);
+  for (let r = 0; r < x.length; r += D) {
+    let mean = 0;
+    if (b) {
+      for (let i = 0; i < D; i++) mean += x[r + i];
+      mean /= D;
+    }
+    let v = 0;
+    for (let i = 0; i < D; i++) v += (x[r + i] - mean) ** 2;
+    const s = 1 / Math.sqrt(v / D + 1e-5);
+    for (let i = 0; i < D; i++) y[r + i] = (x[r + i] - mean) * s * w[i] + (b ? b[i] : 0);
+  }
+  return y;
+}
 
-const squareIndex = (sq: string) => (sq.charCodeAt(1) - 49) * 8 + (sq.charCodeAt(0) - 97);
+// Exact GELU via erf (Abramowitz–Stegun 7.1.26, |err| < 1.5e-7).
+function gelu(x: Float32Array) {
+  for (let i = 0; i < x.length; i++) {
+    const z = Math.abs(x[i]) / Math.SQRT2;
+    const t = 1 / (1 + 0.3275911 * z);
+    const e = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+    x[i] = 0.5 * x[i] * (1 + (x[i] < 0 ? -e : e));
+  }
+  return x;
+}
 
-/** FEN → input planes, from the side-to-move's view (mirrors training-time `encode`). */
-export function encodeFen(fen: string, inPlanes = 17): Float32Array {
-  const [placement, turn, castling, ep] = fen.split(" ");
-  const white = turn === "w";
-  const flip = white ? 0 : 56;
-  const x = new Float32Array(inPlanes * 64);
-  const ranks = placement.split("/");
-  for (let r = 0; r < 8; r++) {
-    let file = 0;
-    for (const ch of ranks[r]) {
-      if (ch >= "1" && ch <= "8") {
-        file += Number(ch);
-        continue;
-      }
-      const lower = ch.toLowerCase();
-      const isWhitePiece = ch !== lower;
-      const code = PIECE_CODE[lower] + (isWhitePiece === white ? 0 : 6);
-      const sq = ((7 - r) * 8 + file) ^ flip;
-      x[(code - 1) * 64 + sq] = 1;
+const PIECES = "PNBRQK";
+
+/** FEN → (piece id per square, castle bits, ep file+1), from the side to move's view (mirrors pawn/board.py). */
+export function encodeFen(fen: string) {
+  const [placement, stm, castling, ep] = fen.split(" ");
+  const flip = stm === "b";
+  const board = new Uint8Array(64);
+  let rank = 7;
+  let file = 0;
+  for (const ch of placement) {
+    if (ch === "/") {
+      rank--;
+      file = 0;
+    } else if (ch >= "1" && ch <= "8") file += Number(ch);
+    else {
+      const mine = (ch === ch.toUpperCase()) !== flip;
+      board[(rank * 8 + file) ^ (flip ? 56 : 0)] = PIECES.indexOf(ch.toUpperCase()) + (mine ? 1 : 7);
       file++;
     }
   }
-  const rights = white ? ["K", "Q", "k", "q"] : ["k", "q", "K", "Q"];
-  rights.forEach((c, i) => {
-    if (castling.includes(c)) x.fill(1, (12 + i) * 64, (13 + i) * 64);
-  });
-  if (ep && ep !== "-") x[16 * 64 + 40 + (ep.charCodeAt(0) - 97)] = 1;
-  return x;
+  const [ok, oq, xk, xq] = flip ? "kqKQ" : "KQkq";
+  const has = (c: string) => (castling.includes(c) ? 1 : 0);
+  const castle = has(ok) | (has(oq) << 1) | (has(xk) << 2) | (has(xq) << 3);
+  return { board, castle, ep: ep === "-" ? 0 : ep.charCodeAt(0) - 96 };
 }
 
 /** Raw 4096 logits indexed [from*64 + to] in the side-to-move's (mirrored) coordinates. */
 export function forward(net: SukhoiNet, fen: string): Float32Array {
-  const { layers, manifest } = net;
-  let h = conv(encodeFen(fen, manifest.inPlanes), layers[0], true);
-  for (let i = 0; i < manifest.blocks; i++) {
-    const y = conv(h, layers[1 + 2 * i], true);
-    h = conv(y, layers[2 + 2 * i], true, h);
+  const c = net.manifest;
+  const W = (k: string) => net.w.get(k)!;
+  const D = c.dim, H = c.heads, hd = D / H, hid = Math.round(c.mlp_mult * D), M = c.gab_templates;
+  const { board, castle, ep } = encodeFen(fen);
+
+  const x = new Float32Array(64 * D);
+  const [piece, square, cas, epw] = [W("piece.weight"), W("square"), W("castle.weight"), W("ep.weight")];
+  for (let t = 0; t < 64; t++)
+    for (let d = 0; d < D; d++) x[t * D + d] = piece[board[t] * D + d] + square[t * D + d] + cas[castle * D + d] + epw[ep * D + d];
+
+  const tW = W("templates.weight"), tb = W("templates.bias");
+  const scores = new Float32Array(64);
+  for (let l = 0; l < c.layers; l++) {
+    const p = (k: string) => W(`blocks.${l}.${k}`);
+    const y = norm(x, p("n1.weight"));
+    const qkv = linear(y, 64, p("qkv.weight"), 3 * D); // per token: [q|k|v], each [head][hd]
+    const q = new Float32Array(64 * D), k = new Float32Array(64 * D);
+    for (let t = 0; t < 64; t++) {
+      q.set(qkv.subarray(t * 3 * D, t * 3 * D + D), t * D);
+      k.set(qkv.subarray(t * 3 * D + D, t * 3 * D + 2 * D), t * D);
+    }
+    const qn = norm(q, p("qn.weight")), kn = norm(k, p("kn.weight"));
+
+    // GAB: a per-position attention bias, mixed from 16 learned 64×64 templates per head.
+    const gs = D / c.gab_pool;
+    const z = new Float32Array(64 * c.gab_pool);
+    for (let i = 0; i < z.length; i++) {
+      let s = 0;
+      for (let j = 0; j < gs; j++) s += y[i * gs + j];
+      z[i] = s / gs;
+    }
+    const z1 = norm(gelu(linear(z, 1, p("gab.compress.weight"), c.gab_hidden, p("gab.compress.bias"))), p("gab.norm1.weight"), p("gab.norm1.bias"));
+    const z2 = norm(gelu(linear(z1, 1, p("gab.mix.weight"), H * M, p("gab.mix.bias"))), p("gab.norm2.weight"), p("gab.norm2.bias"));
+
+    const a = new Float32Array(64 * D);
+    for (let h = 0; h < H; h++) {
+      const zh = z2.subarray(h * M, h * M + M);
+      for (let i = 0; i < 64; i++) {
+        let max = -Infinity;
+        for (let j = 0; j < 64; j++) {
+          let s = 0;
+          for (let e = 0; e < hd; e++) s += qn[i * D + h * hd + e] * kn[j * D + h * hd + e];
+          s /= Math.sqrt(hd);
+          const r = (i * 64 + j) * M;
+          s += tb[i * 64 + j];
+          for (let m = 0; m < M; m++) s += zh[m] * tW[r + m];
+          scores[j] = s;
+          if (s > max) max = s;
+        }
+        let sum = 0;
+        for (let j = 0; j < 64; j++) sum += scores[j] = Math.exp(scores[j] - max);
+        for (let j = 0; j < 64; j++) {
+          const pj = scores[j] / sum;
+          const vj = j * 3 * D + 2 * D + h * hd;
+          for (let e = 0; e < hd; e++) a[i * D + h * hd + e] += pj * qkv[vj + e];
+        }
+      }
+    }
+    const o = linear(a, 64, p("proj.weight"), D);
+    for (let i = 0; i < x.length; i++) x[i] += o[i];
+
+    // SwiGLU MLP
+    const u = linear(norm(x, p("n2.weight")), 64, p("up.weight"), 2 * hid);
+    const g = new Float32Array(64 * hid);
+    for (let t = 0; t < 64; t++)
+      for (let j = 0; j < hid; j++) {
+        const gv = u[t * 2 * hid + j];
+        g[t * hid + j] = (gv / (1 + Math.exp(-gv))) * u[t * 2 * hid + hid + j];
+      }
+    const dn = linear(g, 64, p("down.weight"), D);
+    for (let i = 0; i < x.length; i++) x[i] += dn[i];
   }
-  const policy = conv(h, layers[layers.length - 1], false); // [to][from]
+
+  const xn = norm(x, W("norm.weight"));
+  const P = c.policy_dim;
+  const pq = linear(xn, 64, W("pq.weight"), P, W("pq.bias"));
+  const pk = linear(xn, 64, W("pk.weight"), P, W("pk.bias"));
   const logits = new Float32Array(4096);
-  for (let to = 0; to < 64; to++) for (let from = 0; from < 64; from++) logits[from * 64 + to] = policy[to * 64 + from];
+  for (let f = 0; f < 64; f++)
+    for (let t = 0; t < 64; t++) {
+      let s = 0;
+      for (let e = 0; e < P; e++) s += pq[f * P + e] * pk[t * P + e];
+      logits[f * 64 + t] = s / Math.sqrt(P);
+    }
   return logits;
 }
+
+const squareIndex = (sq: string) => (sq.charCodeAt(1) - 49) * 8 + (sq.charCodeAt(0) - 97);
 
 /**
  * Softmax over the legal moves only. `legal` are chess.js-style verbose moves; under-promotions

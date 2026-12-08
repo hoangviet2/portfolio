@@ -41,6 +41,5 @@ coverage/
 
 # Chess bot training data / outputs (PGNs are ~290MB; they live in Google Drive)
 data/
-chess-bot/out/
 .playwright-mcp/
 .venv/

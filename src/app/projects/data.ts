@@ -124,8 +124,8 @@ export const projects: Project[] = [
     category: "Personal",
     role: "Solo project",
     description:
-      "A small residual CNN trained on ~8,700 of my own chess.com games to predict the move I would play. It has no engine and no search, just one forward pass per move, and runs entirely in the browser with pure-TypeScript inference.",
-    tech: ["PyTorch", "TypeScript", "CNN", "Next.js"],
+      "Pawn, a 0.94M-parameter chess transformer, fine-tuned on ~8,600 of my own chess.com games to play the move I would. It matches my move 56% of the time on my 500 most recent games, up from 48% for the original model. No engine and no search: one forward pass per move, run entirely in the browser with a hand-written TypeScript transformer.",
+    tech: ["PyTorch", "TypeScript", "Transformer", "Next.js"],
     links: [{ label: "Play it", href: "/chess/" }],
   },
 ];
